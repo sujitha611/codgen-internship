@@ -8,7 +8,8 @@ CodGen Virtual Internship – Weekly tasks, projects and learning progress.
 codgen-internship/
 ├── week-1/
 │   └── SplitEasy/      # Week 1: Group Expense Splitter (React + Vite + localStorage)
-├── week-2/             # Week 2: Upcoming internship tasks & backend integration
+├── week-2/
+│   └── SplitEasy/      # Week 2: Full-Stack SplitEasy (React + Express + MongoDB Atlas)
 ├── week-3/             # Week 3: Upcoming internship tasks
 └── week-4/             # Week 4: Upcoming internship tasks
 ```
@@ -43,8 +44,13 @@ npm run build
 - Set **Root Directory** to `week-1/SplitEasy`
 - Framework Preset: **Vite** (`npm run build`, output directory `dist`)
 
-### Week 2 — Planned (`week-2/`)
-- Upcoming backend / API tasks
+### Week 2 — SplitEasy Full-Stack (`week-2/SplitEasy/`)
+- **Tech Stack:** React 18, Vite 5, Node.js, Express 4, MongoDB Atlas, Mongoose 8
+- **Status:** Complete & verified against live MongoDB Atlas
+- **Features:**
+  - `Person` (`name`) & `Expense` (`description`, `amount`, `paidBy`, `date`) Mongoose models
+  - 7 REST API endpoints (`/api/people` & `/api/expenses`) with input validation & cascade delete
+  - React UI connected to Express API with loading/error states, inline expense editing, and database persistence
 
 ### Week 3 — Planned (`week-3/`)
 - Upcoming tasks
