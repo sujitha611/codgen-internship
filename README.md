@@ -10,7 +10,8 @@ codgen-internship/
 │   └── SplitEasy/      # Week 1: Group Expense Splitter (React + Vite + localStorage)
 ├── week-2/
 │   └── SplitEasy/      # Week 2: Full-Stack SplitEasy (React + Express + MongoDB Atlas)
-├── week-3/             # Week 3: Upcoming internship tasks
+├── week-3/
+│   └── SplitEasy/      # Week 3: Auth, JWT & Private Groups (React + Express + MongoDB Atlas)
 └── week-4/             # Week 4: Upcoming internship tasks
 ```
 
@@ -52,8 +53,13 @@ npm run build
   - 7 REST API endpoints (`/api/people` & `/api/expenses`) with input validation & cascade delete
   - React UI connected to Express API with loading/error states, inline expense editing, and database persistence
 
-### Week 3 — Planned (`week-3/`)
-- Upcoming tasks
+### Week 3 — SplitEasy: Login & Groups (`week-3/SplitEasy/`)
+- **Tech Stack:** React 18, Vite 5, Node.js, Express 4, MongoDB Atlas, Mongoose 8, `bcryptjs`, `jsonwebtoken`
+- **Status:** Complete & verified against live MongoDB Atlas
+- **Features:**
+  - User registration and login with `bcryptjs` hashed passwords and JWT authentication (`Authorization: Bearer`)
+  - Protected routes (`GET /api/auth/me`, `/api/groups`, `/api/groups/:groupId/expenses`) with strict per-user ownership isolation
+  - Group dashboard (2–6 member names per group), per-group expense CRUD, and automatic logout on `401`
 
 ### Week 4 — Planned (`week-4/`)
 - Upcoming tasks

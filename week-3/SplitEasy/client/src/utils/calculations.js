@@ -1,0 +1,210 @@
+export const MIN_MEMBERS = 2;
+export const MAX_MEMBERS = 6;
+
+const EPSILON = 0.005;
+
+export function roundToTwo(value) {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+export function formatINR(value) {
+  const rounded = roundToTwo(Math.abs(value));
+  const safeValue = rounded < EPSILON ? 0 : rounded;
+  const formatted = new Intl.NumberFormat('en-IN', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(safeValue);
+  return `₹${formatted}`;
+}
+
+export function formatSignedINR(balance) {
+  const rounded = roundToTwo(balance);
+  if (Math.abs(rounded) < EPSILON) {
+    return '₹0';
+  }
+  const sign = rounded > 0 ? '+' : '-';
+  return `${sign}${formatINR(rounded)}`;
+}
+
+export function validateMemberName(rawName, existingNames) {
+  if (existingNames.length >= MAX_MEMBERS) {
+    return {
+      valid: false,
+      error: `Group limit reached. You can have at most ${MAX_MEMBERS} members.`,
+      normalizedName: '',
+    };
+  }
+
+  const normalizedName =
+    typeof rawName === 'string' ? rawName.trim().replace(/\s+/g, ' ') : '';
+
+  if (!normalizedName) {
+    return {
+      valid: false,
+      error: 'Please enter a member name.',
+      normalizedName: '',
+    };
+  }
+
+  if (normalizedName.length > 35) {
+    return {
+      valid: false,
+      error: 'Member name must be 35 characters or fewer.',
+      normalizedName,
+    };
+  }
+
+  const isDuplicate = existingNames.some(
+    (name) => name.trim().toLowerCase() === normalizedName.toLowerCase()
+  );
+
+  if (isDuplicate) {
+    return {
+      valid: false,
+      error: `"${normalizedName}" is already in the group.`,
+      normalizedName,
+    };
+  }
+
+  return {
+    valid: true,
+    error: '',
+    normalizedName,
+  };
+}
+
+export function validateExpenseInput({ description, amount, paidBy, members }) {
+  const errors = {};
+
+  if (members.length < MIN_MEMBERS) {
+    errors.general = `A group needs at least ${MIN_MEMBERS} members before recording expenses.`;
+  }
+
+  const normalizedDescription =
+    typeof description === 'string' ? description.trim().replace(/\s+/g, ' ') : '';
+
+  if (!normalizedDescription) {
+    errors.description = 'Please enter an expense description.';
+  } else if (normalizedDescription.length > 80) {
+    errors.description = 'Description must be 80 characters or fewer.';
+  }
+
+  const numericAmount =
+    typeof amount === 'number' ? amount : Number(String(amount).trim());
+  if (
+    String(amount).trim() === '' ||
+    Number.isNaN(numericAmount) ||
+    !Number.isFinite(numericAmount)
+  ) {
+    errors.amount = 'Please enter a valid numeric amount.';
+  } else if (numericAmount <= 0) {
+    errors.amount = 'Amount must be greater than ₹0.';
+  } else if (numericAmount > 10000000) {
+    errors.amount = 'Amount cannot exceed ₹1,00,00,000.';
+  }
+
+  const payerExists = members.some((member) => member.id === paidBy);
+  if (!paidBy || !payerExists) {
+    errors.paidBy = 'Please select who paid for this expense.';
+  }
+
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+    normalizedDescription,
+    parsedAmount: roundToTwo(numericAmount),
+  };
+}
+
+export function calculateGroupSummary(members, expenses) {
+  const safeMembers = Array.isArray(members) ? members : [];
+  const safeExpenses = Array.isArray(expenses) ? expenses : [];
+
+  const paidMap = new Map();
+  for (const member of safeMembers) {
+    paidMap.set(member.id, 0);
+  }
+
+  let totalRaw = 0;
+  for (const expense of safeExpenses) {
+    const amount = Number(expense.amount);
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    totalRaw += amount;
+    if (paidMap.has(expense.paidBy)) {
+      paidMap.set(expense.paidBy, paidMap.get(expense.paidBy) + amount);
+    }
+  }
+
+  const totalExpenses = roundToTwo(totalRaw);
+  const memberCount = safeMembers.length;
+  const rawEqualShare = memberCount > 0 ? totalRaw / memberCount : 0;
+  const equalShare = roundToTwo(rawEqualShare);
+
+  const memberSummaries = safeMembers.map((member) => {
+    const paid = roundToTwo(paidMap.get(member.id) || 0);
+    const balance = roundToTwo(paid - rawEqualShare);
+    const normalizedBalance = Math.abs(balance) < EPSILON ? 0 : balance;
+
+    let status = 'settled';
+    if (normalizedBalance > EPSILON) {
+      status = 'receive';
+    } else if (normalizedBalance < -EPSILON) {
+      status = 'pay';
+    }
+
+    return {
+      id: member.id,
+      name: member.name,
+      paid,
+      equalShare,
+      balance: normalizedBalance,
+      status,
+    };
+  });
+
+  const receivers = memberSummaries.filter((m) => m.status === 'receive');
+  const payers = memberSummaries.filter((m) => m.status === 'pay');
+
+  const creditors = receivers
+    .map((m) => ({ id: m.id, name: m.name, amount: m.balance }))
+    .sort((a, b) => b.amount - a.amount);
+
+  const debtors = payers
+    .map((m) => ({ id: m.id, name: m.name, amount: Math.abs(m.balance) }))
+    .sort((a, b) => b.amount - a.amount);
+
+  const settlements = [];
+  let i = 0;
+  let j = 0;
+
+  while (i < debtors.length && j < creditors.length) {
+    const debtor = debtors[i];
+    const creditor = creditors[j];
+    const transfer = roundToTwo(Math.min(debtor.amount, creditor.amount));
+
+    if (transfer >= 0.01) {
+      settlements.push({
+        fromId: debtor.id,
+        fromName: debtor.name,
+        toId: creditor.id,
+        toName: creditor.name,
+        amount: transfer,
+      });
+    }
+
+    debtor.amount = roundToTwo(debtor.amount - transfer);
+    creditor.amount = roundToTwo(creditor.amount - transfer);
+
+    if (debtor.amount < 0.01) i += 1;
+    if (creditor.amount < 0.01) j += 1;
+  }
+
+  return {
+    totalExpenses,
+    equalShare,
+    memberSummaries,
+    receivers,
+    payers,
+    settlements,
+  };
+}
